@@ -1,0 +1,31 @@
+.navigation {
+    width: 250px;
+    padding: 2rem 1rem;
+    background: #f5f5f5;
+    border-right: 1px solid #ddd;
+}
+
+.navigation ul {
+    list-style: none;
+}
+
+.navigation li {
+    margin-bottom: 0.5rem;
+}
+
+.navigation a {
+    display: block;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    color: #333;
+}
+
+.navigation a:hover {
+    background: #e0e0e0;
+    text-decoration: none;
+}
+
+.navigation a.active {
+    background: #0066cc;
+    color: white;
+}
