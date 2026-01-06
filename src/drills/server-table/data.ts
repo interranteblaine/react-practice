@@ -1,4 +1,5 @@
-import type { AnalyticsRow } from "./types";
+import type { AnalyticsQuery, AnalyticsResponse, AnalyticsRow } from "./types";
+import { applyFilters, applyPagination, applySort } from "./utils";
 
 const MOCK_DATA: AnalyticsRow[] = [
   {
@@ -82,8 +83,9 @@ type FetchAnalyticsOptions = {
 };
 
 export function fetchAnalytics(
+  query: AnalyticsQuery,
   opts: FetchAnalyticsOptions = {}
-): Promise<AnalyticsRow[]> {
+): Promise<AnalyticsResponse> {
   const { signal, delayMs = 300, failRate = 0 } = opts;
 
   return new Promise((resolve, reject) => {
@@ -92,11 +94,25 @@ export function fetchAnalytics(
     }
 
     const timer = setTimeout(() => {
-      if (failRate > 0 && failRate < Math.random()) {
+      if (failRate > 0 && Math.random() < failRate) {
         reject(new Error("Failed to load analytics"));
         return;
       }
-      resolve(MOCK_DATA);
+
+      const filtered = applyFilters(MOCK_DATA, query.filters);
+      const sorted = applySort(filtered, query.sort);
+      const { pageRows, pageCount, currentPage } = applyPagination(
+        sorted,
+        query.page,
+        query.pageSize
+      );
+
+      resolve({
+        rows: pageRows,
+        totalRows: filtered.length,
+        page: currentPage,
+        pageCount,
+      });
     }, delayMs);
 
     const onAbort = () => {

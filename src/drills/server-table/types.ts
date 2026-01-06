@@ -29,3 +29,17 @@ export type SortState = {
   key: SortKey;
   dir: SortDir;
 };
+
+export type AnalyticsQuery = {
+  filters: FilterState;
+  sort: SortState;
+  page: number;
+  pageSize: number;
+};
+
+export type AnalyticsResponse = {
+  rows: AnalyticsRow[];
+  totalRows: number;
+  page: number;
+  pageCount: number;
+};

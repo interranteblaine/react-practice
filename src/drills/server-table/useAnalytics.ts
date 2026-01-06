@@ -1,17 +1,44 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AnalyticsRow } from "./types";
+import type { AnalyticsResponse, FilterState, SortState } from "./types";
 import { fetchAnalytics } from "./data";
 
-export function useAnalytics() {
-  const [data, setData] = useState<AnalyticsRow[]>([]);
+type UseAnalyticsArgs = {
+  query: FilterState["query"];
+  source: FilterState["source"];
+  device: FilterState["device"];
+  sortKey: SortState["key"];
+  sortDir: SortState["dir"];
+  page: number;
+  pageSize: number;
+};
+
+export function useAnalytics({
+  query,
+  source,
+  device,
+  sortKey,
+  sortDir,
+  page,
+  pageSize,
+}: UseAnalyticsArgs): {
+  data: AnalyticsResponse | null;
+  loading: boolean;
+  error: Error | null;
+  refetch: () => void;
+} {
+  const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
 
-  const load = useCallback(async () => {
-    controllerRef.current?.abort();
+  const requestIdRef = useRef(0);
 
+  const load = useCallback(async () => {
+    requestIdRef.current += 1;
+    const requestId = requestIdRef.current;
+
+    controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
 
@@ -19,23 +46,34 @@ export function useAnalytics() {
     setError(null);
 
     try {
-      const rows = await fetchAnalytics({
-        signal: controller.signal,
-      });
+      const res = await fetchAnalytics(
+        {
+          filters: { query, source, device },
+          sort: { key: sortKey, dir: sortDir },
+          page,
+          pageSize,
+        },
+        {
+          signal: controller.signal,
+        }
+      );
 
-      if (!controller.signal.aborted) {
-        setData(rows);
+      if (requestId === requestIdRef.current && !controller.signal.aborted) {
+        setData(res);
       }
     } catch (e) {
       // Ignore abort errors
       if (e instanceof DOMException && e.name === "AbortError") return;
-      setError(e as Error);
+
+      if (requestId === requestIdRef.current && !controller.signal.aborted) {
+        setError(e as Error);
+      }
     } finally {
-      if (!controller.signal.aborted) {
+      if (requestId === requestIdRef.current && !controller.signal.aborted) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [query, source, device, sortKey, sortDir, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -44,42 +82,3 @@ export function useAnalytics() {
 
   return { data, loading, error, refetch: load };
 }
-
-// export function useAnalytics() {
-//   const [data, setData] = useState<AnalyticsRow[]>([]);
-//   const [loading, setLoading] = useState(false);
-//   const [error, setError] = useState<Error | null>(null);
-
-//   // Tracks the latest request so stale responses don't win
-//   const requestIdRef = useRef(0);
-
-//   const load = useCallback(async () => {
-//     const requestId = ++requestIdRef.current;
-
-//     setLoading(true);
-//     setError(null);
-
-//     try {
-//       const rows = await fetchAnalytics();
-
-//       // Only update state if this is the latest request
-//       if (requestId === requestIdRef.current) {
-//         setData(rows);
-//       }
-//     } catch (e) {
-//       if (requestId === requestIdRef.current) {
-//         setError(e as Error);
-//       }
-//     } finally {
-//       if (requestId === requestIdRef.current) {
-//         setLoading(false);
-//       }
-//     }
-//   }, []);
-
-//   useEffect(() => {
-//     load();
-//   }, [load]);
-
-//   return { data, loading, error, refetch: load };
-// }

@@ -1,14 +1,12 @@
-import { useMemo } from "react";
 import "./ServerTable.css";
 import type { AnalyticsRow, FilterState, SortKey, SortState } from "./types";
 import { useAnalytics } from "./useAnalytics";
 import { useUrlTableState } from "./useUrlTableState";
-import { applyFilters, applyPagination, applySort } from "./utils";
+import { useDebounceValue } from "./useDebounceValue";
 
 const PAGE_SIZE = 3;
 
 export function ServerTable() {
-  const { data, loading, error, refetch } = useAnalytics();
   const {
     filters,
     sort,
@@ -22,20 +20,20 @@ export function ServerTable() {
     prevPage,
   } = useUrlTableState();
 
-  const filteredRows = useMemo(
-    () => applyFilters(data, filters),
-    [data, filters]
-  );
+  const debouncedQuery = useDebounceValue(filters.query, 250);
 
-  const sortedRows = useMemo(
-    () => applySort(filteredRows, sort),
-    [filteredRows, sort]
-  );
+  const { data, loading, error, refetch } = useAnalytics({
+    query: debouncedQuery,
+    source: filters.source,
+    device: filters.device,
+    sortKey: sort.key,
+    sortDir: sort.dir,
+    page,
+    pageSize: PAGE_SIZE,
+  });
 
-  const { pageRows, pageCount, currentPage } = useMemo(
-    () => applyPagination(sortedRows, page, PAGE_SIZE),
-    [sortedRows, page]
-  );
+  const currentPage = data?.page ?? page;
+  const pageCount = data?.pageCount ?? 1;
 
   return (
     <div className="server-table">
@@ -49,7 +47,7 @@ export function ServerTable() {
         disabled={loading}
       />
       <Table
-        rows={pageRows}
+        rows={data?.rows ?? []}
         isLoading={loading}
         error={error ? error.message : null}
         onRetry={refetch}
@@ -105,7 +103,6 @@ function FilterBar({
         className="search-input"
         value={filters.query}
         onChange={(e) => setQuery(e.target.value)}
-        disabled={disabled}
       />
 
       <select
